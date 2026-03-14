@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HoloCore v3.1: Full Gesture Control</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/three@0.146.0/build/three.min.js"></script>
+    <script src="https://unpkg.com/three@0.146.0/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://unpkg.com/three@0.146.0/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://unpkg.com/three@0.146.0/examples/js/postprocessing/ShaderPass.js"></script>
+    <script src="https://unpkg.com/three@0.146.0/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://unpkg.com/three@0.146.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://unpkg.com/three@0.146.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #000; font-family: 'Inter', sans-serif; user-select: none; }
+        #canvas-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; cursor: grab; }
+        #canvas-container:active { cursor: grabbing; }
+        #video-input { position: absolute; top: 0; left: 0; opacity: 0; pointer-events: none; z-index: -1; }
+        
+        .glass-panel {
+            background: rgba(10, 10, 12, 0.7);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.9);
+        }
+
+        .btn-option {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative; overflow: hidden; min-width: 3rem;
+        }
+        .btn-option:hover { background: rgba(255, 255, 255, 0.1); transform: translateY(-2px); }
+        .btn-option.active {
+            border-color: #00ffff;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.25);
+            background: rgba(0, 255, 255, 0.15);
+        }
+        .btn-option.active i { color: #00ffff; }
+
+        .grid-bg {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: linear-gradient(rgba(0, 255, 255, 0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 60px 60px; pointer-events: none; z-index: 0;
+        }
+        
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body>
+
+    <div class="grid-bg"></div>
+
+    <div id="loading-screen" class="fixed inset-0 flex flex-col items-center justify-center bg-black z-50 transition-opacity duration-1000">
+        <div class="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-[#00ffff] mb-4"></div>
+        <h2 class="text-3xl font-bold tracking-[0.3em] text-white">HOLO<span class="text-[#00ffff]">CORE</span></h2>
+        <p class="text-[#00ffff] mt-2 font-mono text-xs opacity-70">v3.1 // UPDATING GESTURE MATRIX...</p>
+    </div>
+
+    <video id="video-input" playsinline webkit-playsinline></video>
+    <div id="canvas-container"></div>
+
+    <div class="fixed inset-0 pointer-events-none z-20 p-4 flex flex-col justify-between">
+        <div class="pointer-events-auto flex justify-between items-start">
+            <div class="glass-panel rounded-lg p-3 flex items-center gap-4">
+                <div class="relative">
+                    <div class="w-3 h-3 rounded-full bg-red-500 transition-colors duration-300" id="status-dot"></div>
+                    <div class="absolute inset-0 w-3 h-3 rounded-full bg-red-500 animate-ping opacity-75" id="status-ping"></div>
+                </div>
+                <div>
+                    <h1 class="text-white text-xs font-bold tracking-widest text-[#00ffff]">SYSTEM V3.1</h1>
+                    <p class="text-[10px] text-gray-400 font-mono" id="status-text">Awaiting Input...</p>
+                </div>
+            </div>
+            
+            <div class="glass-panel rounded-lg p-3 hidden md:block border-l-2 border-l-[#00ffff]">
+                <div class="grid grid-cols-3 gap-x-6 gap-y-1.5 text-[10px] font-mono text-gray-400">
+                    <div><span class="text-[#00ffff] font-bold">👌 OK</span> Sphere</div>
+                    <div><span class="text-white font-bold">🖐 5</span> Galaxy</div>
+                    <div><span class="text-white font-bold">🖖 4</span> Tesseract</div>
+                    
+                    <div><span class="text-[#00ffff] font-bold">🤟 Spidey</span> Hourglass</div>
+                    <div><span class="text-white font-bold">🤟 3</span> Möbius</div>
+                    <div><span class="text-white font-bold">✌️ 2</span> Saturn</div>
+                    
+                    <div><span class="text-[#00ffff] font-bold">🔫 Gun</span> Pyramid</div>
+                    <div><span class="text-white font-bold">🤘 Rock</span> Vortex</div>
+                    <div><span class="text-white font-bold">🤙 Shaka</span> Knot</div>
+                    
+                    <div><span class="text-white font-bold">☝️ 1</span> Black Hole</div>
+                    <div><span class="text-white font-bold">👆 L</span> DNA</div>
+                    <div><span class="text-red-500 font-bold">✊ Fist</span> Implode</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="pointer-events-auto absolute bottom-32 right-4 md:bottom-6 md:right-6 w-40 h-30 glass-panel rounded-lg overflow-hidden border border-gray-700 transition-transform hover:scale-105">
+            <canvas id="camera-feed" class="w-full h-full object-cover transform scale-x-[-1]"></canvas>
+            <div class="absolute bottom-0 left-0 right-0 bg-black/60 px-2 py-1 text-[8px] text-[#00ffff] font-mono text-center tracking-wider">OPTICAL SENSOR</div>
+        </div>
+
+        <div class="pointer-events-auto self-center glass-panel rounded-2xl p-2 flex gap-3 mb-4 overflow-x-auto max-w-[90vw] border-t border-t-white/10 no-scrollbar">
+            <button onclick="app.manualTrigger('Sphere')" class="btn-option active group flex flex-col items-center justify-center h-12 w-12 rounded-xl border border-transparent" id="btn-Sphere"><i data-lucide="circle" class="text-gray-500 w-5 h-5"></i></button>
+            <button onclick="app.manualTrigger('Galaxy')" class="btn-option group flex flex-col items-center justify-center h-12 w-12 rounded-xl border border-transparent" id="btn-Galaxy"><i data-lucide="aperture" class="text-gray-500 w-5 h-5"></i></button>
+            <button onclick="app.manualTrigger('Möbius')" class="btn-option group flex flex-col items-center justify-center h-12 w-12 rounded-xl border border-transparent" id="btn-Möbius"><i data-lucide="infinity" class="text-gray-500 w-5 h-5"></i></button>
+            <button onclick="app.manualTrigger('Tesseract')" class="btn-option group flex flex-col items-center justify-center h-12 w-12 rounded-xl border border-transparent" id="btn-Tesseract"><i data-lucide="box" class="text-gray-500 w-5 h-5"></i></button>
+            <button onclick="app.manualTrigger('Hourglass')" class="btn-option group flex flex-col items-center justify-center h-12 w-12 rounded-xl border border-transparent" id="btn-Hourglass"><i data-lucide="hourglass" class="text-gray-500 w-5 h-5"></i></button>
+            <button onclick="app.manualTrigger('Pyramid')" class="btn-option group flex flex-col items-center justify-center h-12 w-12 rounded-xl border border-transparent" id="btn-Pyramid"><i data-lucide="triangle" class="text-gray-500 w-5 h-5"></i></button>
+            <button onclick="app.manualTrigger('DNA')" class="btn-option group flex flex-col items-center justify-center h-12 w-12 rounded-xl border border-transparent" id="btn-DNA"><i data-lucide="dna" class="text-gray-500 w-5 h-5"></i></button>
+            <button onclick="app.manualTrigger('Vortex')" class="btn-option group flex flex-col items-center justify-center h-12 w-12 rounded-xl border border-transparent" id="btn-Vortex"><i data-lucide="tornado" class="text-gray-500 w-5 h-5"></i></button>
+            <button onclick="app.manualTrigger('Torus Knot')" class="btn-option group flex flex-col items-center justify-center h-12 w-12 rounded-xl border border-transparent" id="btn-Torus Knot"><i data-lucide="lasso" class="text-gray-500 w-5 h-5"></i></button>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        class GestureStabilizer {
+            constructor(framesToTrigger = 6) {
+                this.buffer = [];
+                this.limit = framesToTrigger;
+            }
+            add(gesture) {
+                this.buffer.push(gesture);
+                if (this.buffer.length > this.limit) this.buffer.shift();
+                if (this.buffer.length < this.limit) return null;
+                const first = this.buffer[0];
+                return this.buffer.every(g => g === first) ? first : null;
+            }
+        }
+
+        class HoloCore {
+            constructor() {
+                this.particleCount = 65000; 
+                this.smoothing = 0.08;
+                
+                this.targetShape = "Sphere";
+                this.targetRot = { x: 0, y: 0 };
+                this.currentRot = { x: 0, y: 0 };
+                this.targetScale = 1.0;
+                this.currentScale = 1.0;
+                
+                this.isFist = false;
+                this.targetSplitDistance = 0;
+                this.currentSplitDistance = 0;
+                this.isDragging = false;
+                this.previousMouse = { x: 0, y: 0 };
+                this.mouseRotSpeed = 0.005;
+
+                this.stabilizer = new GestureStabilizer(6);
+
+                this.colors = {
+                    cyan: new THREE.Color(0x00ffff),
+                    blue: new THREE.Color(0x0066ff),
+                    purple: new THREE.Color(0xbf00ff),
+                    red: new THREE.Color(0xff0044),
+                    gold: new THREE.Color(0xffaa00),
+                    green: new THREE.Color(0x00ff88),
+                    white: new THREE.Color(0xffffff),
+                    magenta: new THREE.Color(0xff00cc)
+                };
+
+                // Enhanced Mapping
+                this.gestureMap = {
+                    "SPHERE_OK": "Sphere",
+                    "HOURGLASS": "Hourglass",
+                    "PYRAMID": "Pyramid",
+                    "FIVE": "Galaxy",
+                    "FOUR": "Tesseract",
+                    "THREE_MID": "Möbius",
+                    "TWO": "Saturn",
+                    "ONE": "Black Hole",
+                    "ROCK": "Vortex",
+                    "SHAKA": "Torus Knot",
+                    "L": "DNA"
+                };
+
+                this.initThree();
+                this.initInputs();
+                this.animate();
+            }
+
+            initThree() {
+                const container = document.getElementById('canvas-container');
+                this.scene = new THREE.Scene();
+                this.scene.fog = new THREE.FogExp2(0x000000, 0.02);
+
+                this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+                this.camera.position.z = 8;
+
+                this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                container.appendChild(this.renderer.domElement);
+
+                this.composer = new THREE.EffectComposer(this.renderer);
+                this.composer.addPass(new THREE.RenderPass(this.scene, this.camera));
+                const bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85);
+                bloomPass.threshold = 0; bloomPass.strength = 1.4; bloomPass.radius = 0.5;
+                this.composer.addPass(bloomPass);
+
+                this.createParticles();
+                
+                window.addEventListener('resize', () => {
+                    this.camera.aspect = window.innerWidth / window.innerHeight;
+                    this.camera.updateProjectionMatrix();
+                    this.renderer.setSize(window.innerWidth, window.innerHeight);
+                    this.composer.setSize(window.innerWidth, window.innerHeight);
+                });
+            }
+
+            createParticles() {
+                const geometry = new THREE.BufferGeometry();
+                const count = this.particleCount;
+                const pos = new Float32Array(count * 3);
+                const target = new Float32Array(count * 3);
+                const info = new Float32Array(count * 3); 
+
+                const initialData = this.getShapeData("Sphere");
+                for(let i=0; i < count; i++) {
+                    pos[i*3] = initialData[i*3];
+                    pos[i*3+1] = initialData[i*3+1];
+                    pos[i*3+2] = initialData[i*3+2];
+                    target[i*3] = pos[i*3]; target[i*3+1] = pos[i*3+1]; target[i*3+2] = pos[i*3+2];
+                    info[i*3] = Math.random(); info[i*3+1] = (pos[i*3] < 0) ? -1.0 : 1.0; info[i*3+2] = Math.random(); 
+                }
+
+                geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                geometry.setAttribute('target', new THREE.BufferAttribute(target, 3));
+                geometry.setAttribute('info', new THREE.BufferAttribute(info, 3));
+
+                this.uniforms = {
+                    uTime: { value: 0 },
+                    uMix: { value: 0 },
+                    uSplit: { value: 0 },
+                    uImplode: { value: 0 },
+                    uFlash: { value: 0 },
+                    uColorA: { value: this.colors.cyan },
+                    uColorB: { value: this.colors.blue }
+                };
+
+                const material = new THREE.ShaderMaterial({
+                    uniforms: this.uniforms,
+                    vertexShader: `
+                        uniform float uTime; uniform float uMix; uniform float uSplit; uniform float uImplode; uniform float uFlash;
+                        attribute vec3 target; attribute vec3 info;
+                        varying float vAlpha; varying float vDist; varying float vFlash;
+                        mat3 rotateY(float theta) { float c = cos(theta); float s = sin(theta); return mat3(c, 0, s, 0, 1, 0, -s, 0, c); }
+                        float rand(float n){return fract(sin(n) * 43758.5453123);}
+                        void main() {
+                            vec3 p1 = position; vec3 p2 = target;
+                            float localMix = clamp(uMix * 1.5 - info.z * 0.5, 0.0, 1.0);
+                            vec3 pos = mix(p1, p2, smoothstep(0.0, 1.0, localMix));
+                            pos.x += sin(uTime * 0.8 + pos.y * 0.5) * 0.02;
+                            pos.z += cos(uTime * 0.6 + pos.x * 0.5) * 0.02;
+                            if (uSplit > 0.01) {
+                                float side = info.y;
+                                pos = rotateY(uSplit * 0.5 * side) * pos;
+                                pos.x += side * uSplit * 2.0;
+                            }
+                            if (uImplode > 0.01) {
+                                float noise = rand(uTime + info.z);
+                                pos += -pos * uImplode * 0.98;
+                                pos += vec3(noise - 0.5) * uImplode * 0.5;
+                            }
+                            vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+                            gl_Position = projectionMatrix * mvPosition;
+                            float s = (info.x * 0.5 + 0.5) * (1.0 - uImplode * 0.8);
+                            s += uFlash * 2.0;
+                            gl_PointSize = (4.0 * s) * (10.0 / -mvPosition.z);
+                            vDist = length(mvPosition.xyz); vAlpha = 1.0; vFlash = uFlash;
+                        }
+                    `,
+                    fragmentShader: `
+                        uniform vec3 uColorA; uniform vec3 uColorB;
+                        varying float vAlpha; varying float vDist; varying float vFlash;
+                        void main() {
+                            vec2 xy = gl_PointCoord.xy - 0.5;
+                            float r = length(xy);
+                            if(r > 0.5) discard;
+                            float strength = pow(1.0 - r * 2.0, 2.0);
+                            vec3 color = mix(uColorA, uColorB, vDist * 0.04);
+                            color = mix(color, vec3(1.0), vFlash);
+                            gl_FragColor = vec4(color, strength * vAlpha);
+                        }
+                    `,
+                    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+                });
+                this.particles = new THREE.Points(geometry, material);
+                this.scene.add(this.particles);
+            }
+
+            getShapeData(type) {
+                const data = new Float32Array(this.particleCount * 3);
+                let i3 = 0;
+                for(let i=0; i<this.particleCount; i++) {
+                    let x=0, y=0, z=0;
+                    const u = Math.random(); const v = Math.random();
+                    const theta = 2 * Math.PI * u; const phi = Math.acos(2 * v - 1);
+                    if (type === "Sphere") { const r = 2.5; x = r*Math.sin(phi)*Math.cos(theta); y = r*Math.sin(phi)*Math.sin(theta); z = r*Math.cos(phi); } 
+                    else if (type === "Galaxy") { const arms=5; const spin=u*Math.PI*2*arms; const dist=Math.pow(Math.random(),0.5)*4.0; const off=(Math.floor(Math.random()*arms)/arms)*Math.PI*2; x=Math.cos(spin+off)*dist; z=Math.sin(spin+off)*dist; y=(Math.random()-0.5)*(4.0/(dist+0.1)); x+=Math.sin(Math.sqrt(x*x+z*z))*0.5; }
+                    else if (type === "Möbius") { const t=u*Math.PI*2; const s=(v-0.5)*1.5; x=(1+s/2*Math.cos(t/2))*Math.cos(t)*2.5; y=(1+s/2*Math.cos(t/2))*Math.sin(t)*2.5; z=s/2*Math.sin(t/2)*2.5; }
+                    else if (type === "Tesseract") { const s=3.5; x=(Math.random()-0.5)*s; y=(Math.random()-0.5)*s; z=(Math.random()-0.5)*s; }
+                    else if (type === "Vortex") { const r=Math.random()*3.5; const s=r*4.0; x=r*Math.cos(s+theta); y=r*Math.sin(s+theta); z=(r*0.5)-1.0; } 
+                    else if (type === "Saturn") { if(i<this.particleCount*0.3){const r=1.2; x=r*Math.sin(phi)*Math.cos(theta); y=r*Math.sin(phi)*Math.sin(theta); z=r*Math.cos(phi);} else {const r=2.2+Math.random()*2.5; x=r*Math.cos(theta); z=r*Math.sin(theta); y=(Math.random()-0.5)*0.1;} } 
+                    else if (type === "DNA") { const h=(Math.random()-0.5)*7; const r=1.2; const a=h*2.5; const o=(Math.random()>0.5)?0:Math.PI; x=r*Math.cos(a+o); z=r*Math.sin(a+o); y=h; x+=(Math.random()-0.5)*0.2; } 
+                    else if (type === "Black Hole") { const r=Math.pow(Math.random(),2)*6; const s=theta+r*3.0; x=r*Math.cos(s); z=r*Math.sin(s); y=(Math.random()-0.5)*(2.0/(r+0.1)); } 
+                    else if (type === "Torus Knot") { const t=Math.random()*Math.PI*2*3; const p=2,q=3; const rK=2.5+Math.cos(q*t/p); x=rK*Math.cos(t); y=rK*Math.sin(t); z=Math.sin(q*t/p)*2.0; x+=(Math.random()-0.5)*0.5; y+=(Math.random()-0.5)*0.5; z+=(Math.random()-0.5)*0.5; }
+                    else if (type === "Hourglass") { const h=(Math.random()-0.5)*6; const r=Math.sqrt(h*h)*0.5+0.1; x=r*Math.cos(theta); z=r*Math.sin(theta); y=h; }
+                    else if (type === "Pyramid") { const h=(Math.random()-0.5)*4; const w=(2-Math.abs(h))*0.8; x=(Math.random()-0.5)*w*2; z=(Math.random()-0.5)*w*2; y=h; }
+                    data[i3++] = x; data[i3++] = y; data[i3++] = z;
+                }
+                return data;
+            }
+
+            transitionShape(newShape) {
+                if(this.targetShape === newShape) return;
+                this.targetShape = newShape;
+
+                document.querySelectorAll('.btn-option').forEach(b => b.classList.remove('active'));
+                const btn = document.getElementById(`btn-${newShape}`);
+                if(btn) btn.classList.add('active');
+
+                const newData = this.getShapeData(newShape);
+                const attrTarget = this.particles.geometry.attributes.target;
+                const attrPos = this.particles.geometry.attributes.position;
+                const currentMix = this.uniforms.uMix.value;
+
+                for(let i=0; i<this.particleCount*3; i++) {
+                    attrPos.array[i] = attrPos.array[i] * (1-currentMix) + attrTarget.array[i] * currentMix;
+                    attrTarget.array[i] = newData[i];
+                }
+                const attrInfo = this.particles.geometry.attributes.info;
+                for(let i=0; i<this.particleCount; i++) attrInfo.array[i*3+1] = (newData[i*3] < 0) ? -1.0 : 1.0;
+
+                attrPos.needsUpdate = true; attrTarget.needsUpdate = true; attrInfo.needsUpdate = true;
+                this.uniforms.uMix.value = 0;
+
+                const c1 = new THREE.Color(); const c2 = new THREE.Color();
+                switch(newShape) {
+                    case "DNA": c1.set(this.colors.green); c2.set(this.colors.blue); break;
+                    case "Vortex": c1.set(this.colors.magenta); c2.set(this.colors.blue); break;
+                    case "Black Hole": c1.set(this.colors.red); c2.setHex(0x110000); break;
+                    case "Torus Knot": c1.setHex(0xff00ff); c2.setHex(0x00ffff); break;
+                    case "Galaxy": c1.set(this.colors.cyan); c2.set(this.colors.purple); break;
+                    case "Möbius": c1.set(this.colors.green); c2.set(this.colors.gold); break;
+                    case "Tesseract": c1.set(this.colors.white); c2.set(this.colors.blue); break;
+                    case "Hourglass": c1.set(this.colors.gold); c2.set(this.colors.red); break;
+                    case "Pyramid": c1.set(this.colors.white); c2.set(this.colors.gold); break;
+                    default: c1.set(this.colors.cyan); c2.set(this.colors.blue);
+                }
+                this.targetColorA = c1; this.targetColorB = c2;
+            }
+
+            animate() {
+                requestAnimationFrame(() => this.animate());
+                const time = performance.now() * 0.001;
+                this.uniforms.uTime.value = time;
+                this.uniforms.uMix.value += (1.0 - this.uniforms.uMix.value) * 0.04;
+
+                if(!this.isDragging) {
+                    this.currentRot.x += (this.targetRot.x - this.currentRot.x) * this.smoothing;
+                    this.currentRot.y += (this.targetRot.y - this.currentRot.y) * this.smoothing;
+                } else { this.currentRot.y += 0.001; }
+                
+                this.particles.rotation.x = this.currentRot.x;
+                this.particles.rotation.y = this.currentRot.y;
+                this.currentScale += (this.targetScale - this.currentScale) * this.smoothing;
+                this.particles.scale.set(this.currentScale, this.currentScale, this.currentScale);
+                
+                this.currentSplitDistance += (this.targetSplitDistance - this.currentSplitDistance) * 0.1;
+                this.uniforms.uSplit.value = this.currentSplitDistance;
+
+                const targetImplode = this.isFist ? 1.0 : 0.0;
+                this.uniforms.uImplode.value += (targetImplode - this.uniforms.uImplode.value) * 0.1;
+                const flashTarget = (this.isFist && this.uniforms.uImplode.value < 0.5) ? 1.0 : 0.0;
+                this.uniforms.uFlash.value += (flashTarget - this.uniforms.uFlash.value) * 0.2;
+
+                if(this.targetColorA) {
+                    this.uniforms.uColorA.value.lerp(this.targetColorA, 0.05);
+                    this.uniforms.uColorB.value.lerp(this.targetColorB, 0.05);
+                }
+                if(this.isFist) {
+                    this.uniforms.uColorA.value.lerp(this.colors.red, 0.2);
+                    this.uniforms.uColorB.value.lerp(this.colors.gold, 0.2);
+                }
+                this.composer.render();
+            }
+
+            manualTrigger(shape) { this.transitionShape(shape); }
+
+            initInputs() {
+                this.initMediaPipe();
+                this.initMouse();
+            }
+
+            initMouse() {
+                const c = document.getElementById('canvas-container');
+                c.addEventListener('mousedown', (e) => { this.isDragging = true; this.previousMouse = { x: e.clientX, y: e.clientY }; });
+                window.addEventListener('mouseup', () => this.isDragging = false);
+                window.addEventListener('mousemove', (e) => {
+                    if(this.isDragging) {
+                        const deltaX = e.clientX - this.previousMouse.x;
+                        const deltaY = e.clientY - this.previousMouse.y;
+                        this.currentRot.y += deltaX * this.mouseRotSpeed;
+                        this.currentRot.x += deltaY * this.mouseRotSpeed;
+                        this.previousMouse = { x: e.clientX, y: e.clientY };
+                        this.targetRot = { ...this.currentRot }; 
+                    }
+                });
+                window.addEventListener('wheel', (e) => {
+                    this.targetScale += e.deltaY * -0.001;
+                    this.targetScale = Math.max(0.5, Math.min(3.0, this.targetScale));
+                });
+            }
+
+            initMediaPipe() {
+                const videoElement = document.getElementById('video-input');
+                const canvasElement = document.getElementById('camera-feed');
+                const canvasCtx = canvasElement.getContext('2d');
+                const hands = new Hands({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`});
+                hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.6, minTrackingConfidence: 0.6 });
+
+                hands.onResults((results) => {
+                    canvasCtx.save();
+                    canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+                    canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
+                    
+                    if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                        for (const landmarks of results.multiHandLandmarks) {
+                            drawConnectors(canvasCtx, landmarks, HAND_CONNECTIONS, {color: '#00ffff', lineWidth: 1});
+                            drawLandmarks(canvasCtx, landmarks, {color: '#ffffff', lineWidth: 1, radius: 1});
+                        }
+                        this.processHandData(results);
+                        document.getElementById('status-dot').classList.replace('bg-red-500', 'bg-green-500');
+                        document.getElementById('status-ping').classList.replace('bg-red-500', 'bg-green-500');
+                    } else {
+                        this.targetScale = 1.0; this.isFist = false; this.targetSplitDistance = 0;
+                        document.getElementById('status-dot').classList.replace('bg-green-500', 'bg-red-500');
+                        document.getElementById('status-ping').classList.replace('bg-green-500', 'bg-red-500');
+                        document.getElementById('status-text').innerText = "Scanning for hands...";
+                        document.getElementById('status-text').style.color = "#9ca3af";
+                        if(!this.isDragging) this.targetRot.y += 0.002; 
+                    }
+                    canvasCtx.restore();
+                });
+                const camera = new Camera(videoElement, { onFrame: async () => await hands.send({image: videoElement}), width: 640, height: 480 });
+                camera.start().then(() => {
+                    document.getElementById('loading-screen').style.opacity = '0';
+                    setTimeout(() => document.getElementById('loading-screen').style.display = 'none', 1000);
+                });
+            }
+
+            processHandData(results) {
+                const dist = (p1, p2) => Math.hypot(p1.x - p2.x, p1.y - p2.y);
+                let totalRotX = 0, totalRotY = 0, totalScaleSum = 0, handCount = 0;
+                let rawGesture = null;
+
+                if (results.multiHandLandmarks.length === 2) {
+                    const h1 = results.multiHandLandmarks[0][9]; const h2 = results.multiHandLandmarks[1][9]; 
+                    const handsDistance = dist(h1, h2);
+                    this.targetSplitDistance = (handsDistance < 0.2) ? 0 : (handsDistance - 0.2) * 3.0; 
+                } else this.targetSplitDistance = 0; 
+
+                for (const lm of results.multiHandLandmarks) {
+                    handCount++;
+                    const wrist = lm[0];
+                    const tips = [lm[4], lm[8], lm[12], lm[16], lm[20]];
+                    const bases = [lm[2], lm[5], lm[9], lm[13], lm[17]];
+                    
+                    const isExt = (i) => {
+                        if(i===0) return dist(tips[0], bases[4]) > dist(bases[0], bases[4]) * 0.8; 
+                        return dist(tips[i], wrist) > dist(bases[i], wrist) * 1.1;
+                    };
+
+                    const thumbUp = isExt(0); const indexUp = isExt(1); const middleUp = isExt(2);
+                    const ringUp = isExt(3); const pinkyUp = isExt(4);
+                    const fingerCount = (thumbUp?1:0) + (indexUp?1:0) + (middleUp?1:0) + (ringUp?1:0) + (pinkyUp?1:0);
+
+                    // --- NEW GESTURE LOGIC ---
+                    const thumbIndexTouch = dist(tips[0], tips[1]) < 0.05;
+
+                    if (fingerCount === 0) { rawGesture = "FIST"; }
+                    else if (thumbIndexTouch) { rawGesture = "SPHERE_OK"; } // OK Sign
+                    else if (thumbUp && indexUp && pinkyUp && !middleUp && !ringUp) { rawGesture = "HOURGLASS"; } // Spider-Man
+                    else if (thumbUp && indexUp && middleUp && !ringUp && !pinkyUp) { rawGesture = "PYRAMID"; } // Pistol / 3-Finger Gun
+                    else if (fingerCount === 5) rawGesture = "FIVE";
+                    else if (fingerCount === 4) rawGesture = "FOUR";
+                    else if (fingerCount === 3) rawGesture = "THREE_MID"; // Standard 3 (Index+Mid+Ring)
+                    else if (fingerCount === 2) {
+                        if (indexUp && pinkyUp) rawGesture = "ROCK";
+                        else if (thumbUp && pinkyUp) rawGesture = "SHAKA";
+                        else if (thumbUp && indexUp) rawGesture = "L";
+                        else rawGesture = "TWO";
+                    }
+                    else if (fingerCount === 1) rawGesture = "ONE";
+
+                    const palmX = (lm[5].x + lm[17].x) / 2; const palmY = (lm[5].y + lm[17].y) / 2;
+                    totalRotY += (palmX - 0.5) * 5; totalRotX += (palmY - 0.5) * 5;
+                    const handSize = dist(wrist, lm[9]); totalScaleSum += (handSize * 8); 
+                }
+
+                if (handCount > 0 && !this.isDragging) {
+                    this.targetRot.y = totalRotY / handCount;
+                    this.targetRot.x = totalRotX / handCount;
+                    this.targetScale = Math.max(0.5, Math.min(3.0, totalScaleSum / handCount));
+                }
+
+                const stableGesture = this.stabilizer.add(rawGesture);
+
+                if (stableGesture) {
+                    if (stableGesture === "FIST") {
+                        this.isFist = true;
+                        document.getElementById('status-text').innerText = "Warning: Implosion Imminent";
+                        document.getElementById('status-text').style.color = "#ff0044";
+                    } else {
+                        this.isFist = false;
+                        const shape = this.gestureMap[stableGesture];
+                        if (shape) {
+                            this.transitionShape(shape);
+                            document.getElementById('status-text').innerText = `Visualizing: ${shape}`;
+                            document.getElementById('status-text').style.color = "#00ffff";
+                        }
+                    }
+                }
+            }
+        }
+        const app = new HoloCore();
+    </script>
+</body>
+</html>
