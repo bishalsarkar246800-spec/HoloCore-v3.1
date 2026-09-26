@@ -1,74 +1,91 @@
-# HoloCore v3.1 – Hand Gesture Controlled 3D Particle Visualizer
+<div align="center">
 
-HoloCore v3.1 is an interactive **hand gesture controlled 3D particle visualization system** built using **Three.js, WebGL shaders, and MediaPipe Hands**.
+# HoloCore v3.1
 
-The system renders **65,000 particles** in real time and morphs them into different geometric and mathematical structures based on detected hand gestures.
+**Real-time hand gesture controlled 3D particle visualizer rendering 65,000 GPU-accelerated particles in the browser.**  
+*Built with Three.js, WebGL UnrealBloom post-processing, MediaPipe Hands, and Tailwind CSS.*
 
-The project demonstrates how **computer vision and real-time 3D graphics** can be combined to create futuristic gesture-based interfaces in the browser.
+[![Three.js](https://img.shields.io/badge/Three.js-0.146-000000?style=flat&logo=threedotjs&logoColor=white)](https://threejs.org/)
+[![WebGL](https://img.shields.io/badge/WebGL-65k%20Particles-990000?style=flat&logo=webgl&logoColor=white)](#tech-stack--architecture)
+[![MediaPipe](https://img.shields.io/badge/Vision-MediaPipe%20Hands-0097A7?style=flat)](#tech-stack--architecture)
+[![Tailwind CSS](https://img.shields.io/badge/UI-Tailwind%20CSS-38B2AC?style=flat&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![License](https://img.shields.io/badge/License-MIT-blue?style=flat)](LICENSE)
 
----
-
-# Demo
-
-The application uses your webcam to detect hand gestures and transform particle structures instantly.
-
-Allow camera access when prompted.
-
----
-
-# Features
-
-• Real-time hand gesture recognition using MediaPipe  
-• 65,000 GPU accelerated particles rendered with WebGL  
-• Smooth particle morphing between complex shapes  
-• Multiple gesture-based visualizations  
-• Dynamic glow and bloom visual effects  
-• Mouse-based rotation and zoom controls  
-• Gesture stabilization for accurate recognition  
-• Futuristic UI design with Tailwind CSS
+</div>
 
 ---
 
-# Gesture Controls
+## Overview & Key Features
 
-| Gesture | Visualization |
-|-------|-------|
-| 👌 OK | Sphere |
-| 🖐 Open Hand | Galaxy |
-| 🖖 Four Fingers | Tesseract |
-| 🤟 Spider-Man | Hourglass |
-| ✌️ Two Fingers | Saturn |
-| ☝️ One Finger | Black Hole |
-| 🤘 Rock | Vortex |
-| 🤙 Shaka | Torus Knot |
-| 👆 L Gesture | DNA Helix |
-| ✊ Fist | Particle Implosion Effect |
+**HoloCore v3.1** combines browser-based computer vision (**MediaPipe Hands**) with GPU-accelerated **Three.js / WebGL** rendering to morph **65,000 particles** into mathematical and cosmic 3D structures controlled live from your webcam.
 
----
+- **65,000 GPU-Accelerated Particles:** Smooth real-time morphing across 10 distinct geometric and astronomical formations.
+- **Post-Processing Glow & Bloom:** Uses Three.js `EffectComposer`, `RenderPass`, and `UnrealBloomPass` for high-contrast holographic visuals.
+- **Real-Time Webcam Hand Tracking:** MediaPipe Hands landmark detection with gesture stabilization to prevent jitter.
+- **Interactive Camera & Fallback Controls:** Supports mouse rotation/zoom alongside gesture transformations.
+- **Zero-Build Single-File App:** Runs directly in any modern WebGL-capable browser via CDN dependencies.
 
-# Technologies Used
+### Gesture Controls
 
-- **Three.js** – 3D rendering engine
-- **WebGL / GLSL** – custom particle shaders
-- **MediaPipe Hands** – hand tracking and gesture detection
-- **Tailwind CSS** – UI styling
-- **JavaScript (ES6)** – application logic
-
----
-
-# How It Works
-
-1. Webcam input is captured using MediaPipe.
-2. MediaPipe detects hand landmarks and finger positions.
-3. Gestures are classified based on finger combinations.
-4. Each gesture maps to a specific particle structure.
-5. Custom GPU shaders smoothly morph particles into the new shape.
+| Gesture | 3D Visualization |
+| :--- | :--- |
+| OK | Sphere |
+| Open Hand | Galaxy |
+| Four Fingers | Tesseract |
+| Spider-Man | Hourglass |
+| Two Fingers | Saturn |
+| One Finger | Black Hole |
+| Rock | Vortex |
+| Shaka | Torus Knot |
+| L Gesture | DNA Helix |
+| Fist | Particle Implosion Effect |
 
 ---
 
-# Installation
+## Tech Stack & Architecture
 
-Clone the repository:
+| Component | Technology |
+| :--- | :--- |
+| **3D Engine & Shaders** | `three@0.146.0`, `EffectComposer`, `RenderPass`, `ShaderPass`, `UnrealBloomPass` |
+| **Computer Vision** | `@mediapipe/hands`, `@mediapipe/camera_utils`, `@mediapipe/drawing_utils` |
+| **UI & Icons** | Tailwind CSS (CDN), Lucide Icons |
+
+---
+
+## Project Structure
+
+```text
+HoloCore-v3.1/
+├── index.html          # Complete Three.js + MediaPipe Hands WebGL application
+├── LICENSE             # MIT License
+└── README.md           # Project documentation
+```
+
+---
+
+## Getting Started / Local Setup
+
+> **Note:** Browsers require a secure context (`localhost` or `HTTPS`) to grant webcam access for MediaPipe Hands. Serve the file with a local HTTP server rather than opening `file://` directly.
 
 ```bash
-git clone https://github.com/yourusername/holocore.git
+git clone https://github.com/bishalsarkar246800-spec/HoloCore-v3.1.git
+cd HoloCore-v3.1
+
+# Start a lightweight local HTTP server
+python3 -m http.server 8080
+```
+
+Open [http://localhost:8080](http://localhost:8080) and allow camera access when prompted.
+
+---
+
+## License
+
+Licensed under the [MIT License](LICENSE).
+
+---
+
+## Author
+
+**Bishal Sarkar**  
+GitHub: [@bishalsarkar246800-spec](https://github.com/bishalsarkar246800-spec)
